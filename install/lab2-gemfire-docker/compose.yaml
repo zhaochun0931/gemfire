@@ -11,6 +11,12 @@ services:
       - "7070:7070"
     volumes:
       - ./gemfire/locator1:/data
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c '</dev/tcp/localhost/10334'"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
     command: >
       gfsh start locator
       --name=locator1
@@ -33,7 +39,14 @@ services:
     volumes:
       - ./gemfire/locator2:/data
     depends_on:
-      - gf-locator1
+      gf-locator1:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c '</dev/tcp/localhost/10335'"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
     command: >
       gfsh start locator
       --name=locator2
@@ -54,9 +67,12 @@ services:
       - "40404:40404"
     volumes:
       - ./gemfire/server1:/data
+    restart: on-failure
     depends_on:
-      - gf-locator1
-      - gf-locator2
+      gf-locator1:
+        condition: service_healthy
+      gf-locator2:
+        condition: service_healthy
     command: >
       gfsh start server
       --name=server1
@@ -76,9 +92,12 @@ services:
       - "40405:40405"
     volumes:
       - ./gemfire/server2:/data
+    restart: on-failure
     depends_on:
-      - gf-locator1
-      - gf-locator2
+      gf-locator1:
+        condition: service_healthy
+      gf-locator2:
+        condition: service_healthy
     command: >
       gfsh start server
       --name=server2
@@ -98,9 +117,12 @@ services:
       - "40406:40406"
     volumes:
       - ./gemfire/server3:/data
+    restart: on-failure
     depends_on:
-      - gf-locator1
-      - gf-locator2
+      gf-locator1:
+        condition: service_healthy
+      gf-locator2:
+        condition: service_healthy
     command: >
       gfsh start server
       --name=server3
@@ -112,3 +134,4 @@ services:
 networks:
   gf-network:
     driver: bridge
+
