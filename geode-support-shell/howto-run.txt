@@ -6,10 +6,11 @@ export JAVA_HOME=$(/usr/libexec/java_home -v 1.8)
 ./gradlew clean build --refresh-dependencies
 
 
-show statistics metadata *gfs
 
-show statistics metadata 36934329/
+java -jar build/libs/geode-support-shell-1.2.0.jar
 
-show statistics metadata 36590564/exportedLogs_1757912561096
 
-show statistics metadata --timeZone UTC 36590564/exportedLogs_1757912561096
+
+
+show statistics metadata ---timeZone UTC 36590564/exportedLogs_1757912561096
+
