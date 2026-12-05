@@ -1,0 +1,89 @@
+services:
+  locator:
+    image: gemfire/gemfire:10.2.3
+    container_name: locator1
+    hostname: locator1
+    environment:
+      - ACCEPT_TERMS=y
+    ports:
+      - "10334:10334"
+      - "7070:7070"
+    volumes:
+      - ./gemfire-data/locator1:/data/locator1
+    networks:
+      - gemfire-net
+    entrypoint: ["/bin/bash", "-c"]
+    command: >
+      "gfsh start locator
+      --name=locator1
+      --port=10334
+      --hostname-for-clients=127.0.0.1
+      --dir=/data/locator1
+      && tail -f /dev/null"
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'cat < /dev/null > /dev/tcp/127.0.0.1/10334'"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
+
+  server1:
+    image: gemfire/gemfire:10.2.3
+    container_name: server1
+    hostname: server1
+    depends_on:
+      locator:
+        condition: service_healthy
+    environment:
+      - ACCEPT_TERMS=y
+    ports:
+      - "40404:40404"
+    volumes:
+      - ./gemfire-data/server1:/data/server1
+    networks:
+      - gemfire-net
+    entrypoint: ["/bin/bash", "-c"]
+    command: >
+      "gfsh start server
+      --name=server1
+      --locators=locator1[10334]
+      --server-port=40404
+      --hostname-for-clients=127.0.0.1
+      --dir=/data/server1
+      && tail -f /dev/null"
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'cat < /dev/null > /dev/tcp/127.0.0.1/40404'"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
+
+  server2:
+    image: gemfire/gemfire:10.2.3
+    container_name: server2
+    hostname: server2
+    depends_on:
+      server1:
+        condition: service_healthy
+    environment:
+      - ACCEPT_TERMS=y
+    ports:
+      - "40405:40405"
+    volumes:
+      - ./gemfire-data/server2:/data/server2
+    networks:
+      - gemfire-net
+    entrypoint: ["/bin/bash", "-c"]
+    command: >
+      "gfsh start server
+      --name=server2
+      --locators=locator1[10334]
+      --server-port=40405
+      --hostname-for-clients=127.0.0.1
+      --dir=/data/server2
+      && tail -f /dev/null"
+
+networks:
+  gemfire-net:
+    name: gemfire-net   # 显式指定最终创建的 Docker 网络名称，不带项目前缀和下划线
+    driver: bridge

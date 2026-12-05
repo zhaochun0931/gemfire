@@ -1,0 +1,106 @@
+mvn archetype:generate -DgroupId=com.mycompany.app -DartifactId=produce-student-score -DarchetypeArtifactId=maven-archetype-quickstart -DarchetypeVersion=1.5 -DinteractiveMode=false
+
+
+mvn archetype:generate -DgroupId=com.mycompany.app -DartifactId=subscribe-student-high-score -DarchetypeArtifactId=maven-archetype-quickstart -DarchetypeVersion=1.5 -DinteractiveMode=false
+
+mvn exec:java -Dexec.mainClass="com.mycompany.app.App"
+
+
+cd gemfire-cluster
+
+docker compose up
+
+
+
+
+
+
+
+
+docker exec -it locator1 gfsh
+
+connect
+
+configure pdx --disk-store=DEFAULT
+
+create region --name=Scores --type=PARTITION
+
+
+
+cd subscribe-student-high-score
+
+mvn clean install
+
+mvn exec:java -Dexec.mainClass="com.mycompany.app.App"
+
+
+
+
+
+cd produce-student-score
+
+mvn clean install
+
+mvn exec:java -Dexec.mainClass="com.mycompany.app.App"
+
+
+
+
+
+
+
+
+
+
+
+show metrics --categories=query
+
+gfsh>list clients
+Client List
+
+            Client Name / ID              | Server Name / ID
+----------------------------------------- | -------------------------
+192.168.31.64(47745:loner):51069:3a0efc43 | member=server1,port=40404
+192.168.31.64(47717:loner):51058:33cafb43 | member=server1,port=40404
+
+gfsh>
+
+
+仅看 list clients 的默认输出，两者的格式都是 IP(进程PID:loner):端口号:随机哈希，确实无法直接区分哪个是 Producer、哪个是 Subscriber。
+
+
+
+gfsh>
+gfsh>describe client --clientID="192.168.31.64(47717:loner):51058:33cafb43"
+Primary Servers                : server1(server1:63)<v1>:58653
+Secondary Servers              :
+CPU                            : 0
+Number of Cache Listener Calls : 0
+Number of Gets                 : 0
+Number of Misses               : 0
+Number of Puts                 : 0
+Number of Threads              : 0
+Process CPU Time (nanoseconds) : 0
+Queue size                     : 1
+UP Time (seconds)              : 441
+Is Durable                     : No
+
+gfsh>
+gfsh>
+gfsh>describe client --clientID="192.168.31.64(47745:loner):51069:3a0efc43"
+Primary Servers                : N.A.
+Secondary Servers              : N.A.
+CPU                            : 0
+Number of Cache Listener Calls : 0
+Number of Gets                 : 0
+Number of Misses               : 0
+Number of Puts                 : 0
+Number of Threads              : 0
+Process CPU Time (nanoseconds) : 0
+Queue size                     : 0
+UP Time (seconds)              : 0
+Is Durable                     : No
+
+gfsh>
+
+
