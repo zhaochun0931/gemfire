@@ -1,0 +1,167 @@
+services:
+  gf-locator1:
+    image: gemfire/gemfire:10.1.9-jdk17
+    container_name: gf-locator1
+    networks:
+      - gf-network
+    environment:
+      - ACCEPT_TERMS=y
+    ports:
+      - "10334:10334"
+      - "7070:7070"
+    volumes:
+      - ./gemfire-data/locator1:/data
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c '</dev/tcp/localhost/10334'"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
+    command: >
+      gfsh start locator
+      --name=locator1
+      --dir=/data
+      --port=10334
+      --locators=gf-locator1[10334],gf-locator2[10335]
+      --hostname-for-clients=localhost
+      --http-service-port=7070
+      --J=-Xms256m --J=-Xmx256m
+
+  gf-locator2:
+    image: gemfire/gemfire:10.1.9-jdk17
+    container_name: gf-locator2
+    networks:
+      - gf-network
+    environment:
+      - ACCEPT_TERMS=y
+    ports:
+      - "10335:10335"
+      - "7071:7070"
+    volumes:
+      - ./gemfire-data/locator2:/data
+    depends_on:
+      gf-locator1:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c '</dev/tcp/localhost/10335'"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
+    command: >
+      gfsh start locator
+      --name=locator2
+      --dir=/data
+      --port=10335
+      --locators=gf-locator1[10334],gf-locator2[10335]
+      --hostname-for-clients=localhost
+      --http-service-port=7070
+      --J=-Xms256m --J=-Xmx256m
+
+  gf-server1:
+    image: gemfire/gemfire:10.1.9-jdk17
+    container_name: gf-server1
+    networks:
+      - gf-network
+    environment:
+      - ACCEPT_TERMS=y
+    ports:
+      - "40404:40404"
+    volumes:
+      - ./gemfire-data/server1:/data
+      - ./config:/config
+    restart: on-failure
+    depends_on:
+      gf-locator1:
+        condition: service_healthy
+      gf-locator2:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c '</dev/tcp/localhost/40404'"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
+    command: >
+      gfsh start server
+      --name=server1
+      --dir=/data
+      --locators=gf-locator1[10334],gf-locator2[10335]
+      --server-port=40404
+      --hostname-for-clients=localhost
+      --cache-xml-file=/config/server-cache.xml
+      --J=-Xms768m --J=-Xmx768m
+      --J=-Dgemfire.statistic-sampling-enabled=true
+      --J=-Dgemfire.statistic-archive-file=/data/server1-stats.gfs
+
+  gf-server2:
+    image: gemfire/gemfire:10.1.9-jdk17
+    container_name: gf-server2
+    networks:
+      - gf-network
+    environment:
+      - ACCEPT_TERMS=y
+    ports:
+      - "40405:40405"
+    volumes:
+      - ./gemfire-data/server2:/data
+      - ./config:/config
+    restart: on-failure
+    depends_on:
+      gf-server1:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c '</dev/tcp/localhost/40405'"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
+    command: >
+      gfsh start server
+      --name=server2
+      --dir=/data
+      --locators=gf-locator1[10334],gf-locator2[10335]
+      --server-port=40405
+      --hostname-for-clients=localhost
+      --cache-xml-file=/config/server-cache.xml
+      --J=-Xms768m --J=-Xmx768m
+      --J=-Dgemfire.statistic-sampling-enabled=true
+      --J=-Dgemfire.statistic-archive-file=/data/server2-stats.gfs
+
+  gf-server3:
+    image: gemfire/gemfire:10.1.9-jdk17
+    container_name: gf-server3
+    networks:
+      - gf-network
+    environment:
+      - ACCEPT_TERMS=y
+    ports:
+      - "40406:40406"
+    volumes:
+      - ./gemfire-data/server3:/data
+      - ./config:/config
+    restart: on-failure
+    depends_on:
+      gf-server2:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c '</dev/tcp/localhost/40406'"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
+    command: >
+      gfsh start server
+      --name=server3
+      --dir=/data
+      --locators=gf-locator1[10334],gf-locator2[10335]
+      --server-port=40406
+      --hostname-for-clients=localhost
+      --cache-xml-file=/config/server-cache.xml
+      --J=-Xms768m --J=-Xmx768m
+      --J=-Dgemfire.statistic-sampling-enabled=true
+      --J=-Dgemfire.statistic-archive-file=/data/server3-stats.gfs
+
+networks:
+  gf-network:
+    driver: bridge

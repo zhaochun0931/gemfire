@@ -1,0 +1,77 @@
+mvn archetype:generate -DgroupId=com.mycompany.app -DartifactId=data-producer-app -DarchetypeArtifactId=maven-archetype-quickstart -DarchetypeVersion=1.5 -DinteractiveMode=false
+
+
+
+mvn archetype:generate -DgroupId=com.mycompany.app -DartifactId=data-producer-app -DarchetypeArtifactId=maven-archetype-quickstart -DarchetypeVersion=1.5 -DinteractiveMode=false
+
+
+mvn archetype:generate -DgroupId=com.mycompany.app -DartifactId=data-producer-app -DarchetypeArtifactId=maven-archetype-quickstart -DarchetypeVersion=1.5 -DinteractiveMode=false
+
+
+
+docker compose down -v
+
+rm -Rf gemfire-data
+
+docker container prune -f
+
+
+docker compose up
+
+
+
+docker exec -it gf-locator1 gfsh
+
+connect
+
+list clients
+
+gfsh>list clients
+Client List
+
+                                      Client Name / ID                                        | Server Name / ID
+--------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------
+192.168.31.64(data-producer-lab:27133:loner):60518:01864d41:data-producer-lab                 | member=server3,port=40406;  member=server2,port=40405;  member=server1,port=40404
+192.168.31.64(customer-web-lab-instance:27110:loner):60505:9f6b4d41:customer-web-lab-instance | member=server3,port=40406;  member=server2,port=40405;  member=server1,port=40404
+
+gfsh>
+
+
+describe client --clientID="192.168.31.64(customer-web-lab-instance:27110:loner):60505:9f6b4d41:customer-web-lab-instance"
+
+
+describe client --clientID="192.168.31.64(customer-web-lab-instance:27110:loner):60505:9f6b4d41:customer-web-lab-instance"
+
+describe member --name=server1
+
+describe member --name=server2
+
+describe member --name=server3
+
+
+gfsh>describe member --name=server1
+Name            : server1
+Id              : 2a4cfb62c4d5(server1:1)<v2>:48256
+Type            : Server
+Host            : 2a4cfb62c4d5
+Regions         : ApplicationCache
+Timezone        : GMT Z
+Metrics URL     : Not Available
+PID             : 1
+Groups          :
+Redundancy-Zone :
+Used Heap       : 158M
+Max Heap        : 768M
+Load Average1   : 0.38671875
+Working Dir     : /data
+Log file        : /data/server1.log
+Locators        : gf-locator1[10334],gf-locator2[10335]
+
+Cache Server Information
+Server Bind              :
+Server Port              : 40404
+Running                  : true
+
+Client Connections : 3
+
+gfsh>
