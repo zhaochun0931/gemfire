@@ -1,0 +1,18 @@
+curl https://start.spring.io/starter.zip \
+  -d type=maven-project \
+  -d language=java \
+  -d javaVersion=17 \
+  -d groupId=com.example \
+  -d artifactId=gemfire-client \
+  -d name=gemfire-client \
+  -o gemfire-client.zip
+
+
+
+unzip gemfire-client.zip -d gemfire-client
+cd gemfire-client
+
+
+
+试运行验证环境
+./mvnw spring-boot:run

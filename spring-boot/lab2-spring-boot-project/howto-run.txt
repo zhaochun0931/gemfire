@@ -1,0 +1,14 @@
+docker compose up -d
+
+docker exec -it gf-locator1 gfsh
+
+connect
+
+
+create region --name=ExampleRegion --type=REPLICATE
+
+query --query='select * from /ExampleRegion'
+
+
+
+./mvnw spring-boot:run
