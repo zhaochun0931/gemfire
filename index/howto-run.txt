@@ -1,0 +1,170 @@
+connect --locator=gf-locator1[10334]
+
+
+set variable --name=QUERY_VERBOSE --value=true
+
+# 测试 1：按 customerId 精准检索（1000 万条中仅约 20 条匹配，无索引必须扫完 1000 万条）
+query --query="SELECT * FROM /ExampleRegion WHERE customerId = 'CUST-123456'"
+
+# 测试 2：多条件范围统计（无索引同样全表扫描）
+query --query="SELECT COUNT(*) FROM /ExampleRegion WHERE status = 'COMPLETED' AND orderDate >= '2026-11-01'"
+
+query --query="<trace> SELECT COUNT(*) FROM /ExampleRegion WHERE status = 'COMPLETED' AND orderDate >= '2026-11-01'"
+
+
+
+
+
+query --query="<trace> SELECT * FROM /ExampleRegion WHERE customerId = 'CUST-123456'"
+
+
+gfsh>query --query="<trace> SELECT * FROM /ExampleRegion WHERE customerId = 'CUST-123456'"
+Result      : true
+Limit       : 100
+Rows        : 13
+Query Trace : Query Executed in 3162.2988 ms; indexesUsed(0)
+
+orderId | customerId  | region  |  status   | amount  | orderDate  | createdAt
+------- | ----------- | ------- | --------- | ------- | ---------- | -------------------
+5810682 | CUST-123456 | CENTRAL | ACTIVE    | 1727.51 | 2026-02-06 | 2026-02-06T23:12:28
+8575492 | CUST-123456 | EAST    | CANCELLED | 1059.01 | 2026-08-20 | 2026-08-20T17:46:06
+3816638 | CUST-123456 | SOUTH   | COMPLETED | 1066.85 | 2026-05-07 | 2026-05-07T22:02:48
+3957862 | CUST-123456 | EAST    | CANCELLED | 1905.81 | 2026-04-06 | 2026-04-06T08:58:17
+8059356 | CUST-123456 | CENTRAL | ACTIVE    | 462.51  | 2026-11-17 | 2026-11-17T05:55:06
+6006430 | CUST-123456 | SOUTH   | CANCELLED | 1501.3  | 2026-05-28 | 2026-05-28T22:11:57
+7441004 | CUST-123456 | SOUTH   | PENDING   | 64.52   | 2025-12-20 | 2025-12-20T03:40:50
+112785  | CUST-123456 | CENTRAL | COMPLETED | 1798.91 | 2026-02-02 | 2026-02-02T06:03:58
+5796326 | CUST-123456 | EAST    | COMPLETED | 979.78  | 2026-11-12 | 2026-11-12T06:11:53
+9884903 | CUST-123456 | NORTH   | ACTIVE    | 1954.76 | 2026-11-28 | 2026-11-28T04:00:06
+1998490 | CUST-123456 | SOUTH   | COMPLETED | 1035.67 | 2026-07-31 | 2026-07-31T00:53:39
+8255410 | CUST-123456 | CENTRAL | CANCELLED | 1955.89 | 2026-04-27 | 2026-04-27T14:46:02
+5968972 | CUST-123456 | EAST    | CANCELLED | 825.53  | 2026-07-24 | 2026-07-24T00:41:28
+
+gfsh>
+
+
+
+
+
+
+第二步：通过 gfsh 为高频查询字段创建索引
+针对你的订单字段，在 gfsh 中创建三种最典型的索引（等值索引、范围日期索引、状态索引）：
+
+# 1. 高基数等值索引（适合 customerId 精准点查）
+create index --name=idx_customer_id --expression=customerId --region=/ExampleRegion
+
+
+# 2. 范围索引（适合 orderDate >= '2026-11-01' 区间检索）
+create index --name=idx_order_date --expression=orderDate --region=/ExampleRegion
+
+# 3. 低基数枚举索引（适合 status = 'COMPLETED' 过滤）
+create index --name=idx_status --expression=status --region=/ExampleRegion
+
+验证索引已生效并在全集群构建完成：
+list indexes
+
+
+destroy index --name=idx_customer_id
+
+
+
+gfsh>query --query="<trace> SELECT * FROM /ExampleRegion WHERE customerId = 'CUST-123456'"
+Result      : true
+Limit       : 100
+Rows        : 20
+Query Trace : Query Executed in 14388.015 ms; indexesUsed(0)
+
+orderId | customerId  | region  |  status   | amount  | orderDate  | createdAt
+------- | ----------- | ------- | --------- | ------- | ---------- | -------------------
+6731854 | CUST-123456 | WEST    | ACTIVE    | 908.96  | 2026-04-08 | 2026-04-08T09:26:01
+7669657 | CUST-123456 | EAST    | PENDING   | 666.69  | 2026-05-28 | 2026-05-28T21:36:23
+1408561 | CUST-123456 | WEST    | ACTIVE    | 1562.5  | 2026-08-06 | 2026-08-06T23:39:34
+4649136 | CUST-123456 | CENTRAL | COMPLETED | 865.05  | 2025-12-15 | 2025-12-15T16:40:11
+8758388 | CUST-123456 | EAST    | COMPLETED | 1270.71 | 2026-07-12 | 2026-07-12T08:00:03
+2284184 | CUST-123456 | EAST    | CANCELLED | 1994.84 | 2026-11-25 | 2026-11-25T15:48:43
+6629273 | CUST-123456 | NORTH   | PENDING   | 254.08  | 2026-11-19 | 2026-11-19T09:47:11
+437404  | CUST-123456 | WEST    | ACTIVE    | 1811.62 | 2026-09-19 | 2026-09-19T04:37:14
+9500529 | CUST-123456 | SOUTH   | CANCELLED | 94.72   | 2026-09-13 | 2026-09-13T05:38:14
+6919579 | CUST-123456 | SOUTH   | PENDING   | 1857.07 | 2026-10-09 | 2026-10-09T08:12:05
+7448798 | CUST-123456 | SOUTH   | CANCELLED | 1850.27 | 2026-09-05 | 2026-09-05T06:57:20
+4892400 | CUST-123456 | EAST    | ACTIVE    | 117.57  | 2026-11-07 | 2026-11-07T19:39:29
+3699101 | CUST-123456 | WEST    | PENDING   | 426.1   | 2026-04-18 | 2026-04-18T13:18:51
+774056  | CUST-123456 | WEST    | COMPLETED | 749.19  | 2026-09-24 | 2026-09-24T13:43:32
+5992289 | CUST-123456 | WEST    | PENDING   | 1705.54 | 2026-05-14 | 2026-05-14T14:09:33
+4032559 | CUST-123456 | SOUTH   | CANCELLED | 55.29   | 2026-03-27 | 2026-03-27T03:39:24
+9393646 | CUST-123456 | CENTRAL | COMPLETED | 173.77  | 2026-08-22 | 2026-08-22T18:45:15
+1163396 | CUST-123456 | WEST    | COMPLETED | 149.59  | 2026-07-02 | 2026-07-02T23:50:06
+8244496 | CUST-123456 | EAST    | CANCELLED | 390.61  | 2026-01-28 | 2026-01-28T12:15:31
+1707841 | CUST-123456 | SOUTH   | ACTIVE    | 91.72   | 2026-08-21 | 2026-08-21T15:55:58
+
+gfsh>create index --name=idx_customer_id --expression=customerId --region=/ExampleRegion
+
+             Member               | Status | Message
+--------------------------------- | ------ | --------------------------
+49782dfb2295(server2:1)<v2>:51868 | OK     | Index successfully created
+4f2719f25477(server3:1)<v2>:46704 | OK     | Index successfully created
+e6bac0fff766(server1:1)<v2>:52705 | OK     | Index successfully created
+
+Cluster configuration for group 'cluster' is updated.
+
+gfsh>
+gfsh>query --query="<trace> SELECT * FROM /ExampleRegion WHERE customerId = 'CUST-123456'"
+Result      : true
+Limit       : 100
+Rows        : 20
+Query Trace : Query Executed in 11.529791 ms; indexesUsed(1):idx_customer_id(Results: 14)
+
+orderId | customerId  | region  |  status   | amount  | orderDate  | createdAt
+------- | ----------- | ------- | --------- | ------- | ---------- | -------------------
+6731854 | CUST-123456 | WEST    | ACTIVE    | 908.96  | 2026-04-08 | 2026-04-08T09:26:01
+4649136 | CUST-123456 | CENTRAL | COMPLETED | 865.05  | 2025-12-15 | 2025-12-15T16:40:11
+8758388 | CUST-123456 | EAST    | COMPLETED | 1270.71 | 2026-07-12 | 2026-07-12T08:00:03
+437404  | CUST-123456 | WEST    | ACTIVE    | 1811.62 | 2026-09-19 | 2026-09-19T04:37:14
+7448798 | CUST-123456 | SOUTH   | CANCELLED | 1850.27 | 2026-09-05 | 2026-09-05T06:57:20
+4892400 | CUST-123456 | EAST    | ACTIVE    | 117.57  | 2026-11-07 | 2026-11-07T19:39:29
+3699101 | CUST-123456 | WEST    | PENDING   | 426.1   | 2026-04-18 | 2026-04-18T13:18:51
+774056  | CUST-123456 | WEST    | COMPLETED | 749.19  | 2026-09-24 | 2026-09-24T13:43:32
+7669657 | CUST-123456 | EAST    | PENDING   | 666.69  | 2026-05-28 | 2026-05-28T21:36:23
+5992289 | CUST-123456 | WEST    | PENDING   | 1705.54 | 2026-05-14 | 2026-05-14T14:09:33
+6629273 | CUST-123456 | NORTH   | PENDING   | 254.08  | 2026-11-19 | 2026-11-19T09:47:11
+1163396 | CUST-123456 | WEST    | COMPLETED | 149.59  | 2026-07-02 | 2026-07-02T23:50:06
+8244496 | CUST-123456 | EAST    | CANCELLED | 390.61  | 2026-01-28 | 2026-01-28T12:15:31
+1408561 | CUST-123456 | WEST    | ACTIVE    | 1562.5  | 2026-08-06 | 2026-08-06T23:39:34
+4032559 | CUST-123456 | SOUTH   | CANCELLED | 55.29   | 2026-03-27 | 2026-03-27T03:39:24
+2284184 | CUST-123456 | EAST    | CANCELLED | 1994.84 | 2026-11-25 | 2026-11-25T15:48:43
+6919579 | CUST-123456 | SOUTH   | PENDING   | 1857.07 | 2026-10-09 | 2026-10-09T08:12:05
+9393646 | CUST-123456 | CENTRAL | COMPLETED | 173.77  | 2026-08-22 | 2026-08-22T18:45:15
+9500529 | CUST-123456 | SOUTH   | CANCELLED | 94.72   | 2026-09-13 | 2026-09-13T05:38:14
+1707841 | CUST-123456 | SOUTH   | ACTIVE    | 91.72   | 2026-08-21 | 2026-08-21T15:55:58
+
+gfsh>query --query="<trace> SELECT * FROM /ExampleRegion WHERE customerId = 'CUST-123456'"
+Result      : true
+Limit       : 100
+Rows        : 20
+Query Trace : Query Executed in 15.110292 ms; indexesUsed(1):idx_customer_id(Results: 12)
+
+orderId | customerId  | region  |  status   | amount  | orderDate  | createdAt
+------- | ----------- | ------- | --------- | ------- | ---------- | -------------------
+6731854 | CUST-123456 | WEST    | ACTIVE    | 908.96  | 2026-04-08 | 2026-04-08T09:26:01
+7669657 | CUST-123456 | EAST    | PENDING   | 666.69  | 2026-05-28 | 2026-05-28T21:36:23
+1408561 | CUST-123456 | WEST    | ACTIVE    | 1562.5  | 2026-08-06 | 2026-08-06T23:39:34
+4649136 | CUST-123456 | CENTRAL | COMPLETED | 865.05  | 2025-12-15 | 2025-12-15T16:40:11
+8758388 | CUST-123456 | EAST    | COMPLETED | 1270.71 | 2026-07-12 | 2026-07-12T08:00:03
+2284184 | CUST-123456 | EAST    | CANCELLED | 1994.84 | 2026-11-25 | 2026-11-25T15:48:43
+6629273 | CUST-123456 | NORTH   | PENDING   | 254.08  | 2026-11-19 | 2026-11-19T09:47:11
+437404  | CUST-123456 | WEST    | ACTIVE    | 1811.62 | 2026-09-19 | 2026-09-19T04:37:14
+9500529 | CUST-123456 | SOUTH   | CANCELLED | 94.72   | 2026-09-13 | 2026-09-13T05:38:14
+6919579 | CUST-123456 | SOUTH   | PENDING   | 1857.07 | 2026-10-09 | 2026-10-09T08:12:05
+7448798 | CUST-123456 | SOUTH   | CANCELLED | 1850.27 | 2026-09-05 | 2026-09-05T06:57:20
+4892400 | CUST-123456 | EAST    | ACTIVE    | 117.57  | 2026-11-07 | 2026-11-07T19:39:29
+3699101 | CUST-123456 | WEST    | PENDING   | 426.1   | 2026-04-18 | 2026-04-18T13:18:51
+774056  | CUST-123456 | WEST    | COMPLETED | 749.19  | 2026-09-24 | 2026-09-24T13:43:32
+5992289 | CUST-123456 | WEST    | PENDING   | 1705.54 | 2026-05-14 | 2026-05-14T14:09:33
+4032559 | CUST-123456 | SOUTH   | CANCELLED | 55.29   | 2026-03-27 | 2026-03-27T03:39:24
+9393646 | CUST-123456 | CENTRAL | COMPLETED | 173.77  | 2026-08-22 | 2026-08-22T18:45:15
+1163396 | CUST-123456 | WEST    | COMPLETED | 149.59  | 2026-07-02 | 2026-07-02T23:50:06
+8244496 | CUST-123456 | EAST    | CANCELLED | 390.61  | 2026-01-28 | 2026-01-28T12:15:31
+1707841 | CUST-123456 | SOUTH   | ACTIVE    | 91.72   | 2026-08-21 | 2026-08-21T15:55:58
+
+gfsh>
+
